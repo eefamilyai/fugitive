@@ -54,7 +54,7 @@ class FugitiveApplication : Application() {
                 versionName = BuildConfig.VERSION_NAME,
                 versionCode = BuildConfig.VERSION_CODE,
                 privacyPolicyUrl = getString(R.string.privacy_policy_url),
-                supportEmail = getString(R.string.support_email),
+                supportUrl = getString(R.string.support_url),
                 onlineConfigured = BuildConfig.FIREBASE_CONFIGURED || BuildConfig.FIREBASE_EMULATOR_HOST.isNotBlank(),
             )
         }

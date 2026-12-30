@@ -19,11 +19,12 @@
       (function () {
         var KEY = "fugitive-apk-banner-dismissed";
         try { if (localStorage.getItem(KEY)) return; } catch (e) {}
+        if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return; // can't install an APK
         function show() {
           var bar = document.createElement("div");
           bar.setAttribute("style", "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;background:#f97316;color:#fff;border-radius:10px;font-family:system-ui,sans-serif;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.4);max-width:calc(100vw - 32px);");
           var link = document.createElement("a");
-          link.href = "https://github.com/eefamilyai/fugitive/releases/download/v1.0.1/app-release.apk";
+          link.href = "https://github.com/eefamilyai/fugitive/releases/latest/download/app-release.apk";
           link.textContent = "Download Android APK";
           link.setAttribute("style", "color:#fff;text-decoration:none;padding:6px 4px;");
           var x = document.createElement("button");

@@ -21,7 +21,7 @@ export async function loadConfig(): Promise<AppConfig> {
       };
       if (!config.firebase && config.emulatorHost) {
         config.firebase = {
-          apiKey: "demo-api-key", projectId: "demo-fugitive", appId: "1:000000000000:web:0000000000000000",
+          apiKey: "demo-api-key", authDomain: "demo-fugitive.firebaseapp.com", projectId: "demo-fugitive", appId: "1:000000000000:web:0000000000000000",
           databaseURL: `http://${config.emulatorHost}:9000?ns=demo-fugitive-default-rtdb`,
         };
       }

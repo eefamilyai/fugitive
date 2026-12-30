@@ -43,6 +43,8 @@ export class GameSession {
   private hostSuspectSince = 0;
   private lastBeat = 0;
   private lastDanger = 0;
+  private allMarkers: MapMarker[] = [];
+  private allChat: ChatMessage[] = [];
 
   state: SessionState;
 
@@ -57,8 +59,8 @@ export class GameSession {
       locations: (l) => this.patch({ locations: this.mergeSelf(l) }),
       events: (e) => this.onEvents(e),
       actions: (a) => { this.actions = a; },
-      markers: (m) => this.patch({ markers: m }),
-      chat: (c) => this.patch({ chat: c }),
+      markers: (m) => { this.allMarkers = m; this.patch(this.messages()); },
+      chat: (c) => { this.allChat = c; this.patch(this.messages()); },
       connected: (c) => this.patch({ connected: c }),
     });
     this.restartLocation();
@@ -87,8 +89,19 @@ export class GameSession {
     }
     const prevRound = this.state.lobby?.game?.round;
     if (l?.game && l.game.round !== prevRound) { this.lastWritten = null; this.processed.clear(); }
+    const role = l?.game?.players?.[this.selfId]?.role, before = this.myRole;
     this.patch({ lobby: l });
+    if (role !== before) this.patch(this.messages()); // switching sides changes which team messages I may see
     this.project();
+  }
+
+  private get myRole() { return this.state.lobby?.game?.players?.[this.selfId]?.role; }
+
+  /** Chat and pings I'm allowed to see: everyone's, my own, and my team's. Same rule as Android. */
+  private messages(): Pick<SessionState, "chat" | "markers"> {
+    const role = this.myRole;
+    const mine = (m: { by: string; audience?: string[] }) => !m.audience?.length || m.by === this.selfId || (!!role && m.audience.includes(role));
+    return { chat: this.allChat.filter(mine), markers: this.allMarkers.filter(mine) };
   }
 
   private onEvents(all: GameEvent[]) {

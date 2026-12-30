@@ -5,25 +5,41 @@
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
         "stats": {
-          ".validate": "newData.hasChildren(['games', 'wins', 'losses'])"
+          ".validate": "newData.hasChildren(['games', 'wins', 'losses']) && newData.child('games').val() === newData.child('wins').val() + newData.child('losses').val() && newData.child('games').val() === (data.child('games').exists() ? data.child('games').val() : 0) + 1 && newData.child('wins').val() >= (data.child('wins').exists() ? data.child('wins').val() : 0) && newData.child('losses').val() >= (data.child('losses').exists() ? data.child('losses').val() : 0)",
+          "games": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "wins": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "losses": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "catches": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "survivedMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "distanceMeters": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "topSpeedMps": { ".validate": "newData.isNumber() && newData.val() >= 0" }
         },
         "games": {
           "$gameKey": {
-            ".validate": "newData.hasChildren(['won', 'at'])"
+            ".validate": "newData.hasChildren(['won', 'at']) && (!data.exists() || newData.child('at').val() === data.child('at').val())"
           }
         }
       }
     },
     "leaderboard": {
       ".read": "auth != null",
+      ".indexOn": ["wins"],
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['games', 'wins', 'losses', 'name'])",
-        "name": {
-          ".validate": "newData.isString() && newData.val().length <= 30"
-        }
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
+        ".validate": "newData.hasChildren(['games', 'wins', 'losses', 'name']) && newData.child('games').val() === root.child('users').child($uid).child('stats/games').val() && newData.child('wins').val() === root.child('users').child($uid).child('stats/wins').val() && newData.child('losses').val() === root.child('users').child($uid).child('stats/losses').val() && newData.child('catches').val() === root.child('users').child($uid).child('stats/catches').val()",
+        "uid": { ".validate": "newData.val() === $uid" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30" },
+        "avatar": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "games": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "wins": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "losses": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "catches": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "survivedMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "distanceMeters": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "topSpeedMps": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "$other": { ".validate": false }
       }
     },
     "lobbies": {

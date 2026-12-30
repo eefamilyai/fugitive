@@ -28,7 +28,7 @@ export interface GameResult { endedAt: number; reason: string; winningRole?: str
 export interface PlayerState {
   id: string; name: string; avatar: string; color: number; role: string; originalRole: string; status: string;
   catches: number; caughtBy?: string; outReason?: string; catchCode?: string; targetId?: string;
-  statusChangedAt?: number;
+  statusChangedAt?: number; frozenUntil?: number;
 }
 
 /** Game node. Only fields the web UI reads are typed; the engine owns the rest. */

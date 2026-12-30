@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Avatar, Button, Dialog, Pill, Sheet, abilityIcon, eventIcon, roleColor, roleIcon } from "../ui/components";
+import { Avatar, Button, Dialog, Pill, Sheet, abilityIcon, eventIcon, eventText, roleColor, roleIcon } from "../ui/components";
 import { sessions, useManager, useSession } from "../session/manager";
 import { setPrefs, usePrefs } from "../prefs";
 import { ageBadge, ago, clock, compass, distance, playerColor, speed } from "../util/format";
 import { GameMap, objectivePins, type MapApi, type MarkerSpec, type PinSpec } from "../map/GameMap";
 import { MapButtons, MapStyleSheet, useScaleBar } from "../map/MapControls";
+import { distance as metersBetween } from "../map/geo";
 import { manualSource } from "../session/location";
 import { ChatPanel } from "./Chat";
 import type { GameEvent, Projection, WebPlayer } from "../types";
@@ -88,7 +89,7 @@ export function GameScreen() {
 
       <div className="hud-top">
         <TopHud p={p} connected={!!connected} />
-        <Warning p={p} problem={problem ?? null} bearing={cam.bearing} manual={manual} />
+        <Warning p={p} problem={problem ?? null} bearing={cam.bearing} manual={manual} frozenUntil={lobby.game?.players?.[session.selfId]?.frozenUntil} />
         {p.stage === "HEADSTART" && <Headstart p={p} />}
         {banners.map((e) => <Banner key={e.id} e={e} />)}
       </div>
@@ -113,7 +114,8 @@ export function GameScreen() {
           if (p.zone) { const z = p.zone.current; pts.push(...([0, 90, 180, 270].map((b) => { const d = z.radius / 111320; return b === 0 ? [z.lng, z.lat + d] : b === 180 ? [z.lng, z.lat - d] : b === 90 ? [z.lng + d / Math.cos(z.lat * Math.PI / 180), z.lat] : [z.lng - d / Math.cos(z.lat * Math.PI / 180), z.lat]; }) as [number, number][])); }
           p.objectives.forEach((o) => pts.push([o.lng, o.lat]));
           api?.fit(pts, 80);
-        }}>⛶</button>
+        }}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="9" cy="8" r="3.5" /><path d="M2.5 19.5c.4-3.6 3-5.5 6.5-5.5s6.1 1.9 6.5 5.5M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.6c1.8.8 2.8 2.5 3 4.9" /></svg></button>
         {Math.abs(cam.bearing) > 0.5 && <button className="map-btn" aria-label="Reset north" onClick={() => api?.resetNorth()}><span style={{ transform: `rotate(${-cam.bearing}deg)`, display: "inline-block" }}>🧭</span></button>}
       </MapButtons>
 
@@ -156,7 +158,7 @@ export function GameScreen() {
       {sheet === "feed" && <Sheet title="Game feed" onClose={() => setSheet(null)}>
         {events.length === 0 && <p className="muted">Nothing has happened yet.</p>}
         {[...events].reverse().map((e) => <div key={e.id} className="feed-item"><span>{eventIcon(e.type)}</span>
-          <div><div style={{ fontWeight: e.importance >= 2 ? 600 : 400 }}>{e.text}</div><div className="tiny muted">{new Date(e.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div></div></div>)}
+          <div><div style={{ fontWeight: e.importance >= 2 ? 600 : 400 }}>{eventText(e.text)}</div><div className="tiny muted">{new Date(e.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div></div></div>)}
       </Sheet>}
       {sheet === "chat" && <Sheet title="Chat" onClose={() => setSheet(null)}>
         <ChatPanel messages={chat} members={lobby.members} selfId={session.selfId} allowTeam={!p.isSpectating} onSend={(t, team) => session.sendChat(t, team)} />
@@ -225,8 +227,9 @@ function TopHud({ p, connected }: { p: Projection; connected: boolean }) {
   );
 }
 
-function Warning({ p, problem, bearing, manual }: { p: Projection; problem: string | null; bearing: number; manual: boolean }) {
-  const zs = p.zoneStatus, me = p.me;
+function Warning({ p, problem, bearing, manual, frozenUntil }: { p: Projection; problem: string | null; bearing: number; manual: boolean; frozenUntil?: number }) {
+  const zs = p.zoneStatus, me = p.me, next = p.zone?.next;
+  const toNext = next && me?.fix ? metersBetween(me.fix, next) - next.radius : 0;
   let w: { color: string; title: string; body: string; pulse?: boolean; arrow?: number; icon: string; action?: () => void } | null = null;
   if (problem && !manual) w = { color: "var(--danger)", icon: "📍", title: problem === "insecure" ? "Location needs HTTPS" : problem === "permission" ? "Location permission needed" : "Can't get your location",
     body: problem === "insecure" ? "Open this site over https:// to share your position." : "Others can't see you and the zone can't check you.",
@@ -237,7 +240,9 @@ function Warning({ p, problem, bearing, manual }: { p: Projection; problem: stri
     const t = p.threats[0]; const dir = p.settings["proximity_direction"] === true;
     w = { color: "var(--hunter)", icon: "⚠️", pulse: true, title: "Hunter nearby",
       body: dir ? `${distance(t.distance)} · ${compass(t.bearing)}` : `Within ${distance(Number(p.settings["proximity_alert_m"]))}`, arrow: dir ? t.bearing - bearing : undefined };
-  }
+  } else if (frozenUntil && frozenUntil > p.now) w = { color: "#0E7490", icon: "❄️", title: "Frozen", body: `You can catch again in ${clock(frozenUntil - p.now)}` };
+  else if (zs?.applies && toNext > 0) w = { color: "var(--zone)", icon: "🌀", title: "Move to the next circle",
+    body: `${distance(toNext)} to go${p.zone?.phaseEndsAt ? ` · ${p.zone.phase === "ANNOUNCED" ? `closing in ${clock(p.zone.phaseEndsAt - p.now)}` : "closing now"}` : ""}` };
   if (!w) return null;
   return (
     <div className={`warning ${w.pulse ? "pulse" : ""}`} style={{ background: w.color }}>
@@ -256,7 +261,7 @@ function Headstart({ p }: { p: Projection }) {
 }
 
 function Banner({ e }: { e: GameEvent }) {
-  return <div className="banner"><span>{eventIcon(e.type)}</span><span style={{ fontWeight: e.importance >= 2 ? 600 : 400 }}>{e.text}</span></div>;
+  return <div className="banner"><span>{eventIcon(e.type)}</span><span style={{ fontWeight: e.importance >= 2 ? 600 : 400 }}>{eventText(e.text)}</span></div>;
 }
 
 function Countdown({ p }: { p: Projection }) {

@@ -1,4 +1,5 @@
 node_modules/
 dist/
-public/config.json
+# Your real config: public/config.json (dev, static hosting) and config.json (docker compose)
+config.json
 *.local

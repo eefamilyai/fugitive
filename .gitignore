@@ -2,6 +2,7 @@
 .gradle/
 .kotlin/
 /local.properties
+/local.properties.bak-*
 /keystore.properties
 *.jks
 *.keystore
@@ -11,8 +12,8 @@ build/
 /captures
 .externalNativeBuild
 .cxx
-# Firebase config is project-specific; keep it out of public repos if you prefer
-# app/google-services.json
+# Firebase config is project-specific (docs/FIREBASE_SETUP.md)
+/app/google-services.json
 firebase-debug.log
 database-debug.log
 ui-debug.log

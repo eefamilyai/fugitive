@@ -2,7 +2,8 @@
 // (backend/firebase in the Kotlin project). Players on web and Android share lobbies seamlessly.
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
-  connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithRedirect,
+  connectAuthEmulator, deleteUser, getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, signInAnonymously,
+  signInWithPopup, signInWithRedirect,
   signOut as fbSignOut, type Auth, type User,
 } from "firebase/auth";
 import {
@@ -76,6 +77,16 @@ export async function signInWithGoogle(): Promise<void> {
 export async function signOutAccount(): Promise<void> {
   ensure();
   await fbSignOut(auth);
+}
+
+/** Asks the user to confirm with Google first, because Firebase only deletes accounts that signed in recently. */
+export async function deleteAccount(eraseData: () => Promise<void>): Promise<void> {
+  ensure();
+  const user = auth.currentUser;
+  if (!user || user.isAnonymous) return;
+  await reauthenticateWithPopup(user, new GoogleAuthProvider());
+  await eraseData();
+  await deleteUser(user);
 }
 
 export type { User };
@@ -196,7 +207,10 @@ export class LobbyConnection {
       this.parts.members = m;
     });
     watch("roster", (v) => { this.parts.roster = v ?? {}; });
-    watch("game", (v) => { this.parts.game = v ?? null; });
+    watch("game", (v) => {
+      // The database doesn't store empty lists, so a game nobody won comes back without winnerIds.
+      this.parts.game = v ? { ...v, result: v.result ? { ...v.result, winnerIds: v.result.winnerIds ?? [] } : undefined } : null;
+    });
 
     this.childMap(ref(db, `lobbies/${code}/locations`), (m) => s.locations(m as Record<string, LocationFix>));
     this.childMap(query(ref(db, `lobbies/${code}/events`), limitToLast(200)), (m) =>

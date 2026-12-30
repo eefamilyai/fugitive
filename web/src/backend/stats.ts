@@ -2,8 +2,8 @@
 // Each signed-in player writes just their own rows:
 //   users/{uid}/stats            private running totals (+ the games already counted)
 //   leaderboard/{uid}            public summary, read by everyone so rankings can be shown
-import { getDatabase, get, limitToLast, onValue, orderByChild, query, ref, runTransaction, serverTimestamp } from "firebase/database";
-import { currentAccount, signIn } from "./firebase";
+import { getDatabase, limitToLast, onValue, orderByChild, query, ref, runTransaction, serverTimestamp, set } from "firebase/database";
+import { currentAccount } from "./firebase";
 import { getApp } from "firebase/app";
 
 export interface Totals {
@@ -26,27 +26,35 @@ export interface GameRecord {
 
 const db = () => getDatabase(getApp());
 
-/** Records one finished game for the signed-in player. Idempotent per gameKey. */
+/**
+ * Records one finished game for the signed-in player. Safe to call again for the same game: the game marker and the
+ * totals change in one transaction, and the public row is a copy of the totals, so a retry repairs it.
+ */
 export async function recordGame(rec: GameRecord, name: string, avatar: string): Promise<boolean> {
   const acct = currentAccount();
-  if (!acct || !acct.google) return false; // guests don't save stats
-  await signIn();
-  const uid = acct.uid;
+  if (!acct?.google) return false; // guests don't save stats
+  const mine = ref(db(), `users/${acct.uid}`);
+  const key = safeKey(rec.gameKey);
+  // Keep the node cached while the transaction runs, so its first attempt already sees the saved totals.
+  let stop = () => {};
+  await new Promise<void>((resolve, reject) => { stop = onValue(mine, () => resolve(), reject); });
+  try {
+    const tx = await runTransaction(mine, (cur: { stats?: Totals; games?: Record<string, unknown> } | null) => {
+      if (cur?.games?.[key]) return undefined; // already counted
+      return { ...cur, games: { ...cur?.games, [key]: { won: rec.won, at: serverTimestamp() } }, stats: add({ ...EMPTY_TOTALS, ...cur?.stats }, rec) };
+    });
+    const totals = tx.snapshot.child("stats").val() as Totals | null;
+    if (totals) await set(ref(db(), `leaderboard/${acct.uid}`), { ...EMPTY_TOTALS, ...totals, uid: acct.uid, name: name.slice(0, 30), avatar });
+    return tx.committed;
+  } finally { stop(); }
+}
 
-  // 1) Claim this game atomically. Only the first claimant (across tabs/retries) proceeds, so a game
-  //    can never be counted twice. The rule also forbids overwriting an existing claim.
-  const claim = await runTransaction(ref(db(), `users/${uid}/games/${safeKey(rec.gameKey)}`),
-    (cur) => (cur ? undefined : { won: rec.won, at: serverTimestamp() }));
-  if (!claim.committed) return false;
-
-  // 2) Only after the claim, bump private totals and the public leaderboard summary.
-  await runTransaction(ref(db(), `users/${uid}/stats`), (cur: Totals | null) => add({ ...EMPTY_TOTALS, ...(cur ?? {}) }, rec));
-  await runTransaction(ref(db(), `leaderboard/${uid}`), (cur: LeaderEntry | null) => {
-    // Stored totals come from `cur`; the current profile name/avatar always win.
-    const base: LeaderEntry = { ...EMPTY_TOTALS, ...(cur ?? {}), uid, name, avatar };
-    return { ...add(base, rec), uid, name, avatar };
-  });
-  return true;
+/** Permanently removes everything saved for the signed-in player: totals, game markers and the leaderboard row. */
+export async function deleteMyStats(): Promise<void> {
+  const acct = currentAccount();
+  if (!acct?.google) return;
+  await set(ref(db(), `leaderboard/${acct.uid}`), null);
+  await set(ref(db(), `users/${acct.uid}`), null);
 }
 
 function add<T extends Totals>(t: T, r: GameRecord): T {
@@ -71,7 +79,7 @@ export function watchMyStats(uid: string, cb: (t: Totals) => void): () => void {
 }
 
 /** Top players, ranked by wins, then win rate, then catches. Live. */
-export function watchLeaderboard(limit: number, cb: (rows: LeaderEntry[]) => void): () => void {
+export function watchLeaderboard(limit: number, cb: (rows: LeaderEntry[]) => void, onError: () => void): () => void {
   // Server-side: only the top `limit` by wins are downloaded (needs the ".indexOn" rule on wins).
   const q = query(ref(db(), "leaderboard"), orderByChild("wins"), limitToLast(limit));
   return onValue(q, (snap) => {
@@ -79,7 +87,7 @@ export function watchLeaderboard(limit: number, cb: (rows: LeaderEntry[]) => voi
       .filter((x) => x && x.games > 0)
       .sort((a, b) => b.wins - a.wins || rate(b) - rate(a) || b.catches - a.catches || a.uid.localeCompare(b.uid));
     cb(rows);
-  });
+  }, onError);
 }
 
 export const rate = (t: Totals) => (t.games ? t.wins / t.games : 0);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Avatar, Button, Card, Pill, SectionHeader, eventIcon, roleColor } from "../ui/components";
+import { Avatar, Button, Card, Pill, SectionHeader, eventIcon, eventText, roleColor } from "../ui/components";
 import { sessions, useManager, useSession } from "../session/manager";
 import { engine } from "../engine";
 import { usePrefs } from "../prefs";
@@ -20,34 +20,37 @@ export function ResultsScreen() {
   const [styles, setStyles] = useState(false);
   const [cam, setCam] = useState({ zoom: 0, maxZoom: 22 });
   const [framed, setFramed] = useState(false);
+  const [trailsReady, setTrailsReady] = useState(false);
   const game = lobby?.game;
 
   // Ignore late responses from a previous session/round (prevents stale trails overwriting new ones).
   useEffect(() => {
     let live = true;
-    session?.trails().then((t) => { if (live) setTrails(t); }).catch(() => {});
+    setTrails({}); setTrailsReady(false);
+    session?.trails().then((t) => { if (live) setTrails(t); }).catch(() => {}).finally(() => { if (live) setTrailsReady(true); });
     return () => { live = false; };
   }, [session, game?.round]);
   const stats: PlayerStats[] = useMemo(() => (game ? engine.stats(game, trails) : []), [game, trails]);
 
-  // Save this game to the signed-in player's stats (guests are skipped). Once per game, and never
+  // Save this game to the signed-in player's stats (guests are skipped). Once per game, after the routes have
+  // loaded (distance and top speed come from them), and never
   // for a draw/aborted result (no winners), which would otherwise be recorded as a loss.
   const savedFor = useRef<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   useEffect(() => {
-    if (!session || !game?.result || !(session.selfId in game.players)) return;
+    if (!trailsReady || !session || !game?.result || !(session.selfId in game.players)) return;
     if (game.result.winnerIds.length === 0) return;
     const gameKey = `${session.code}_${game.startAt}`;
     if (savedFor.current === gameKey) return;
     const mine = stats.find((s) => s.playerId === session.selfId);
     if (!mine) return;
-    savedFor.current = gameKey;
+    savedFor.current = gameKey; setSaveError(null);
     const won = game.result.winnerIds.includes(session.selfId);
     const me = game.players[session.selfId];
     recordGame({ gameKey, won, catches: mine.catches, survivedMs: mine.survivedMs, distanceMeters: mine.distanceMeters, topSpeedMps: mine.topSpeedMps },
       me?.name ?? "Player", me?.avatar ?? "🙂")
       .catch((e: unknown) => { savedFor.current = null; setSaveError(e instanceof Error ? e.message : "Couldn't save stats"); });
-  }, [game?.result, stats.length]);
+  }, [game?.result, stats, trailsReady]);
 
   const pts = useMemo(() => Object.values(trails).flat().map((f) => [f.lng, f.lat] as [number, number]), [trails]);
   if (api && !framed && (pts.length || game?.zone)) {
@@ -115,7 +118,7 @@ export function ResultsScreen() {
         })}
         <SectionHeader title="Timeline" />
         {events.filter((e) => e.importance >= 1).map((e) => (
-          <div key={e.id} className="row small"><span className="muted" style={{ width: 52 }}>{clock(e.at - game.startAt)}</span><span>{eventIcon(e.type)}</span><span>{e.text}</span></div>
+          <div key={e.id} className="row small"><span className="muted" style={{ width: 52 }}>{clock(e.at - game.startAt)}</span><span>{eventIcon(e.type)}</span><span>{eventText(e.text)}</span></div>
         ))}
         <div className="col" style={{ marginTop: 12 }}>
           {isHost ? <Button block onClick={() => session.playAgain()}>↻ Play again</Button> : <p className="muted center">Waiting for the host to start another round…</p>}

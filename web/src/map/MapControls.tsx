@@ -37,7 +37,7 @@ export function MapButtons(p: { map: MlMap | null; onLayers: () => void; zoom: n
   return (
     <div className={`map-btns ${p.embedded ? "embedded" : ""}`}>
       {p.children}
-      <FullscreenButton />
+      <FullscreenButton embedded={p.embedded} />
       <button className="map-btn" onClick={p.onLayers} aria-label="Map type" title="Map type">
         {s.preview ? <img src={s.preview} alt="" /> : null}<span style={{ position: "relative" }}>🗂️</span>
       </button>
@@ -49,21 +49,42 @@ export function MapButtons(p: { map: MlMap | null; onLayers: () => void; zoom: n
   );
 }
 
-/** Full screen for the map's wrapper. The button flips to "Exit full screen" while active. */
-function FullscreenButton() {
-  const [on, setOn] = useState(() => !!document.fullscreenElement);
+/**
+ * Full screen. The whole page goes full screen (not just the map element), so the HUD, sheets, dialogs and this
+ * button stay visible. Embedded maps are also expanded to fill the page, which works where browsers have no
+ * full-screen API for pages (iPhone).
+ */
+function FullscreenButton({ embedded }: { embedded?: boolean }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  const [on, setOn] = useState(() => !embedded && !!document.fullscreenElement);
+  const expand = (v: boolean) => {
+    if (embedded) btn.current?.closest(".map-btns")?.parentElement?.classList.toggle("map-expanded", v);
+    setOn(v);
+  };
+  const exit = () => { expand(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
   useEffect(() => {
-    const sync = () => setOn(!!document.fullscreenElement);
+    const sync = () => { if (!document.fullscreenElement) expand(false); else if (!embedded) setOn(true); };
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
+  useEffect(() => {
+    if (!on) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".scrim")) exit(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [on]);
+  if (!embedded && !document.fullscreenEnabled) return null; // the map already fills the page
   const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void document.querySelector<HTMLElement>(".map-wrap")?.requestFullscreen?.();
+    if (on) { exit(); return; }
+    expand(true);
+    if (document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(() => {});
   };
+  const label = on ? "Exit full screen" : "Full screen";
   return (
-    <button className="map-btn" onClick={toggle} aria-label={on ? "Exit full screen" : "Full screen"} title={on ? "Exit full screen" : "Full screen"}>
-      {on ? "✕" : "⛶"}
+    <button ref={btn} className="map-btn" onClick={toggle} aria-label={label} title={label}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"} />
+      </svg>
     </button>
   );
 }

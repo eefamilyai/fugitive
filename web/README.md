@@ -24,11 +24,12 @@ You need the Firebase project you set up for Android (see `../docs/FIREBASE_SETU
        "appId": "1:…:web:…"
      },
      "emulatorHost": "",
-     "privacyPolicyUrl": "https://your-site/privacy.html",
+     "privacyPolicyUrl": "/privacy.html",
      "mapTilerKey": ""
    }
    ```
    These values are public by design (security comes from the database rules), so serving them is fine.
+   `config.json` is git-ignored. Edit `public/privacy.html` so it describes your own server.
 4. `docker compose up -d --build` → the site is on port **8080**.
 5. **Put HTTPS in front.** Browsers only give GPS to `https://` pages. Easiest with Caddy:
 
@@ -71,6 +72,7 @@ cd .. && ./gradlew :core:engine:syncWebEngine
 | Map types (satellite, streets 3D, terrain, topo…) | ✅ (3D view also raises real terrain) | ✅ |
 | Location while screen is off / app in background | ❌ browsers pause it — keep the page open | ✅ foreground service |
 | Vibration | Android browsers only (iPhone gets sound cues) | ✅ |
+| Google sign-in, saved stats, leaderboard | ✅ | ❌ not yet |
 | Practice vs bots | ❌ | ✅ |
 | "Tap the map" manual location (desktop testing) | ✅ | joystick |
 

@@ -5,6 +5,6 @@ data class AppInfo(
     val versionName: String,
     val versionCode: Int,
     val privacyPolicyUrl: String,
-    val supportEmail: String,
+    val supportUrl: String,
     val onlineConfigured: Boolean,
 )

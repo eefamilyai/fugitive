@@ -1,6 +1,6 @@
 package app.fugitive
 
-import android.content.Context
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,10 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.MaterialTheme
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
@@ -41,6 +45,7 @@ import app.fugitive.feature.settings.settingsScreen
 import app.fugitive.model.LobbyPhase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -97,7 +102,7 @@ fun FugitiveRoot(initialPrefs: AppPreferences, pendingJoin: MutableStateFlow<Str
     }
 
     // Session-driven routing: the active lobby's phase decides the screen.
-    LaunchedEffect(Unit) {
+    val sections = remember {
         sessions.state.flatMapLatest { state ->
             val s = (state as? SessionState.Active)?.session ?: return@flatMapLatest flowOf(Section.HOME)
             s.lobby.map { l ->
@@ -108,18 +113,24 @@ fun FugitiveRoot(initialPrefs: AppPreferences, pendingJoin: MutableStateFlow<Str
                     else -> Section.LOBBY
                 }
             }
-        }.distinctUntilChanged().collect { section -> route(nav, section, context) }
+        }.distinctUntilChanged()
+    }
+    LaunchedEffect(Unit) { sections.collect { section -> route(nav, section) } }
+
+    // Background location sharing is only kept alive during an active game. Android refuses to start it while the app
+    // isn't visible (say, the host starts while this phone is locked), so it's started again whenever the app returns.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        sections.collectLatest { section ->
+            if (section != Section.GAME) { TrackingService.stop(context); return@collectLatest }
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (!TrackingService.start(context)) Log.w("Fugitive", "Background location sharing was refused")
+            }
+        }
     }
 }
 
-private fun route(nav: NavHostController, section: Section, context: Context) {
-    // Location sharing in the background is only kept alive during an active game.
-    if (section == Section.GAME) {
-        // start() returns false when the system refuses a background foreground-service start (Android 12+).
-        if (!TrackingService.start(context)) android.util.Log.w("Fugitive", "Location sharing couldn't start in the background")
-    } else {
-        TrackingService.stop(context)
-    }
+private fun route(nav: NavHostController, section: Section) {
     val current = nav.currentDestination
     val target: Any = when (section) {
         Section.HOME -> HomeRoute()

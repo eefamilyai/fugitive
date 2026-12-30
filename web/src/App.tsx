@@ -35,16 +35,17 @@ function useSessionRouting() {
     const allowed = target === "/lobby" ? ["/lobby", "/lobby/settings", "/settings", "/how"] : target === "/game" ? ["/game", "/settings"] : [target];
     if (!allowed.includes(path)) nav(target, { replace: true });
   }, [session, phase, loc.pathname]);
-  // Keep the screen awake during a game.
+  // Keep the screen awake during a game (unless switched off in settings).
+  const keepOn = usePrefs().keepScreenOn;
   useEffect(() => {
-    if (phase !== "game") return;
+    if (phase !== "game" || !keepOn) return;
     let lock: any = null;
     const req = () => (navigator as any).wakeLock?.request("screen").then((l: any) => { lock = l; }).catch(() => {});
     req();
     const vis = () => document.visibilityState === "visible" && req();
     document.addEventListener("visibilitychange", vis);
     return () => { document.removeEventListener("visibilitychange", vis); lock?.release?.(); };
-  }, [phase]);
+  }, [phase, keepOn]);
 }
 
 export function App() {

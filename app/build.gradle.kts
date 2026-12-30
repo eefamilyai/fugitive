@@ -24,13 +24,26 @@ val keystoreProps = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
+// A release without google-services.json installs fine but can't join lobbies, so refuse to build one by accident.
+val allowOfflineRelease = providers.gradleProperty("fugitive.allowOfflineRelease").isPresent
+val checkOnlineConfig by tasks.registering {
+    val ok = hasGoogleServices || allowOfflineRelease
+    doLast {
+        if (!ok) throw GradleException(
+            "app/google-services.json is missing, so online play would be disabled in this release. " +
+                "See docs/FIREBASE_SETUP.md, or pass -Pfugitive.allowOfflineRelease for a practice-only build.",
+        )
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkOnlineConfig) }
+
 android {
     namespace = "app.fugitive"
 
     defaultConfig {
         applicationId = "com.jaryl.fugitive"
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.0.3"
         buildConfigField("boolean", "FIREBASE_CONFIGURED", hasGoogleServices.toString())
     }
 

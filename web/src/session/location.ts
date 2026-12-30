@@ -20,20 +20,31 @@ export const gpsSource: LocationSource = {
   start(onFix, onProblem) {
     if (!window.isSecureContext) { onProblem("insecure"); return () => {}; }
     if (!("geolocation" in navigator)) { onProblem("unavailable"); return () => {}; }
-    const id = navigator.geolocation.watchPosition(
-      (p) => {
-        onProblem(null);
-        const c = p.coords;
-        onFix({
-          lat: c.latitude, lng: c.longitude, accuracy: c.accuracy ?? 50,
-          bearing: c.heading != null && !Number.isNaN(c.heading) && (c.speed ?? 0) > 0.5 ? c.heading : undefined,
-          speed: c.speed ?? undefined, altitude: c.altitude ?? undefined, battery, source: "web-gps",
-        });
-      },
-      (e) => onProblem(e.code === e.PERMISSION_DENIED ? "permission" : "unavailable"),
-      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
-    );
-    return () => navigator.geolocation.clearWatch(id);
+    let lastFix = Date.now();
+    const options: PositionOptions = { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 };
+    const accept = (p: GeolocationPosition) => {
+      lastFix = Date.now();
+      onProblem(null);
+      const c = p.coords;
+      onFix({
+        lat: c.latitude, lng: c.longitude, accuracy: c.accuracy ?? 50,
+        bearing: c.heading != null && !Number.isNaN(c.heading) && (c.speed ?? 0) > 0.5 ? c.heading : undefined,
+        speed: c.speed ?? undefined, altitude: c.altitude ?? undefined, battery, source: "web-gps",
+      });
+    };
+    const reject = (e: GeolocationPositionError) => {
+      if (e.code === e.PERMISSION_DENIED) onProblem("permission");
+      else if (Date.now() - lastFix > 25_000) onProblem("unavailable"); // one slow reading isn't a problem yet
+    };
+    let id = navigator.geolocation.watchPosition(accept, reject, options);
+    // Browsers may only report movement. Someone hiding perfectly still must keep sending fresh readings, or the
+    // referee would treat them as disconnected. Restarting a quiet watch makes the browser take a new reading.
+    const keepAlive = window.setInterval(() => {
+      if (Date.now() - lastFix < 8000 || document.visibilityState !== "visible") return;
+      navigator.geolocation.clearWatch(id);
+      id = navigator.geolocation.watchPosition(accept, reject, options);
+    }, 8000);
+    return () => { navigator.geolocation.clearWatch(id); window.clearInterval(keepAlive); };
   },
 };
 

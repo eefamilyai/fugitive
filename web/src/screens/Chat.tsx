@@ -9,7 +9,8 @@ export function ChatPanel(p: { messages: ChatMessage[]; members: Record<string, 
   const [text, setText] = useState("");
   const [team, setTeam] = useState(!!p.allowTeam);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [p.messages.length]);
+  // Braces matter: scrollIntoView returns a promise in newer browsers, and React would treat it as a cleanup function.
+  useEffect(() => { void end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [p.messages.length]);
   const send = (t: string) => { if (t.trim()) { p.onSend(t, team && !!p.allowTeam); setText(""); } };
   return (
     <div className="col">

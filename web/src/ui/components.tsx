@@ -84,6 +84,9 @@ export function Dialog(p: { onClose?: () => void; title: ReactNode; children?: R
   );
 }
 
+/** Event text without its leading emoji, for places that already show an icon beside it. */
+export const eventText = (text: string) => text.replace(/^(\p{Extended_Pictographic}\uFE0F?\s*)+/u, "");
+
 export function SectionHeader(p: { title: string; action?: ReactNode }) {
   return <div className="row" style={{ marginTop: 6 }}><span className="label-caps grow" style={{ fontSize: 13 }}>{p.title}</span>{p.action}</div>;
 }

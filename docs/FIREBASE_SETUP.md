@@ -25,11 +25,22 @@ npx firebase-tools use --add          # pick your project
 npx firebase-tools deploy --only database
 ```
 
-## 2. Clean up old lobbies (optional)
+Release builds stop with an error if `google-services.json` is missing, because the app would install fine but be unable
+to join lobbies. Pass `-Pfugitive.allowOfflineRelease` if you really want a practice-only build.
 
-Lobbies delete themselves when the last player leaves. Abandoned ones (for example, everyone's phone died) remain, which
-is harmless at this scale. If you upgrade to the Blaze plan you can add a scheduled Cloud Function that deletes
-lobbies whose `info/createdAt` is older than 24 hours.
+For saved stats and the leaderboard on the web, also enable **Google** under Sign-in method and add your site under
+Authentication → Settings → **Authorized domains**.
+
+## 2. Clean up abandoned lobbies
+
+Lobbies delete themselves when the last player taps Leave. If everyone just closes the app, the lobby stays, including
+the players' last locations and routes. List and remove those with your Firebase CLI login:
+
+```bash
+cd firebase
+node cleanup-lobbies.mjs             # list lobbies idle for more than 48 h, change nothing
+node cleanup-lobbies.mjs --delete    # delete them
+```
 
 ## 3. Local testing without a Firebase account
 
@@ -38,6 +49,8 @@ cd firebase
 npx firebase-tools emulators:start --only database,auth --project demo-fugitive
 ```
 
-Then add this line to `local.properties`: `fugitive.firebaseEmulatorHost=10.0.2.2` (the Android emulator's alias for your PC; use your
+With the emulators running, `node rules.test.mjs` checks the security rules. Run it after every change to them.
+
+For Android, add this line to `local.properties`: `fugitive.firebaseEmulatorHost=10.0.2.2` (the Android emulator's alias for your PC; use your
 PC's LAN IP for a real phone on the same Wi-Fi). Debug builds connect to the emulators automatically with the
 real security rules applied. Release builds never use the emulator.

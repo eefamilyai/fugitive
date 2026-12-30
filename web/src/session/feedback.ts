@@ -11,6 +11,7 @@ let audio: AudioContext | null = null;
 function beep(freq: number, ms: number, when = 0, gain = 0.06) {
   try {
     audio ??= new AudioContext();
+    if (audio.state !== "running") void audio.resume(); // phones suspend audio while the page is in the background
     const t = audio.currentTime + when;
     const o = audio.createOscillator(); const g = audio.createGain();
     o.frequency.value = freq; o.type = "sine";

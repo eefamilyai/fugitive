@@ -11,14 +11,14 @@ Everything that can be prepared ahead of time is already in this repo. The remai
 | App icon 512×512 | `docs/store/icon-512.png` |
 | Feature graphic 1024×500 | `docs/store/feature-graphic-1024x500.png` |
 | Phone screenshots | `docs/store/screenshots/` (1080×2400) |
-| Privacy policy | <https://fugitive-manhunt.dshai.reggilion.com/privacy.html> (also linked in-app under Settings → About) |
+| Privacy policy | <https://fugitive-manhunt.dshai.reggilion.com/privacy.html> (source: `web/public/privacy.html`; also linked in-app under Settings → About) |
 | Listing text | below |
 
 ## Steps
 
 1. **Developer account**: <https://play.google.com/console> (one-time US$25 fee plus identity verification).
 2. **Set up Firebase first** ([FIREBASE_SETUP.md](FIREBASE_SETUP.md)), so the published build has online play, then
-   rebuild: `./gradlew :app:bundleRelease`.
+   rebuild: `./gradlew :app:bundleRelease`. Raise `versionCode` in `app/build.gradle.kts` for every upload.
 3. **Create app** → name "Fugitive: Real-World Manhunt", type *Game*, *Free*.
 4. **Testing requirement for new personal accounts:** Google requires a **closed test with at least 12 testers for 14 days**
    before you can apply for production. Create *Testing → Closed testing*, upload the AAB, add your friends' Gmail
@@ -31,11 +31,11 @@ Everything that can be prepared ahead of time is already in this repo. The remai
      who know each other. Choose "Yes, users can interact" and "shares location with other users".
    - *Target audience*: 13+ (or 16+), not designed for children.
    - *Data safety*:
-     - Location → **Precise location**: collected, shared with other users of the app (players in your game), *not* optional for online play, purpose **App functionality**, processed ephemerally / deleted with the lobby.
+     - Location → **Precise location**: collected, shared with other users of the app (players in your game), *not* optional for online play, purpose **App functionality**. Stored until the lobby is deleted, so don't tick "processed ephemerally".
      - Personal info → **Name** (nickname): collected, shared with other players, App functionality.
      - Messages → **Other in-app messages** (chat): collected, shared with other players.
      - App info & performance → none. Device IDs → none (Firebase anonymous UID is a user ID, declare under *User IDs*).
-     - Data is encrypted in transit: **Yes**. Users can request deletion: **Yes** (email in the policy).
+     - Data is encrypted in transit: **Yes**. Users can request deletion: **Yes** (contact link in the policy).
    - *Foreground service permissions*: declare **Location** FGS. Use case: "Shares the player's location with other
      players in an active real-world game while the screen is off; started by the user starting a game and stopped
      when the game ends." Google asks for a short **video link**: screen-record starting a game, locking the phone, and the notification.

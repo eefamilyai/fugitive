@@ -202,9 +202,7 @@ fun AppSettingsScreen(onBack: () -> Unit, onReplayTutorial: () -> Unit, vm: AppS
                         Text("Privacy policy", Modifier.weight(1f)); Icon(Icons.AutoMirrored.Rounded.OpenInNew, null)
                     }
                     ClickableRow(onClick = { licenses = true }) { Text("Open-source licences", Modifier.weight(1f)) }
-                    ClickableRow(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${vm.info.supportEmail}")).putExtra(Intent.EXTRA_SUBJECT, "Fugitive ${vm.info.versionName} feedback"))
-                    }) { Text("Send feedback", Modifier.weight(1f)); Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) }
+                    ClickableRow(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.info.supportUrl))) }) { Text("Send feedback", Modifier.weight(1f)); Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) }
                     ClickableRow(onClick = { vm.replayTutorial(onReplayTutorial) }) { Text("Replay the introduction", Modifier.weight(1f)) }
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     Text("Fugitive ${vm.info.versionName} (${vm.info.versionCode})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
